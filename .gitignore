@@ -1,0 +1,13 @@
+# Machine virtuelle Kali (trop lourde pour GitHub)
+kali-linux-*/
+*.7z
+*.vmdk
+*.vmx
+*.vmem
+*.nvram
+
+# Fichiers temporaires Office / systèmes
+~$*
+Thumbs.db
+desktop.ini
+.DS_Store
