@@ -35,6 +35,23 @@
 
 *(Remarque : la numérotation des flags suit l'ordre de découverte, pas l'ordre des missions — comme prévu par l'énoncé.)*
 
+### Captures d'écran des flags
+
+**Flag 3 — `ACME{zoom_sur_le_post_it}`** : post-it visible sur la photo `equipe-2024.jpg`
+![Flag 3 - post-it](captures/flag3-post-it.png)
+
+**Flag 4 — `ACME{pdf_metadata_auteur}`** : champ Keywords de `rapport-2025.pdf` (exiftool)
+![Flag 4 - métadonnées du PDF](captures/flag4-pdf-keywords.png)
+
+**Flag 5 — `ACME{docx_chemin_interne}`** : contenu de `procedure-vpn.docx` (`unzip -p … word/document.xml`)
+![Flag 5 - chemin interne dans le docx](captures/flag5-docx-chemin-interne.png)
+
+**Flag 6 — `ACME{exif_garde_tout}`** : champ User Comment d'une photo (exiftool)
+![Flag 6 - EXIF User Comment](captures/flag6-exif-user-comment.png)
+
+**Auteurs dans les métadonnées** (`j.lefevre`, `m.vandenberghe`) : preuve des fuites d'identifiants
+![Auteurs dans les métadonnées](captures/metadonnees-auteurs.png)
+
 ### Pourquoi ces fuites sont dangereuses (en clair)
 - **Code source / robots.txt (flags 1-2) :** tout le monde peut lire le code d'une page (Ctrl+U) et le robots.txt. Commentaires oubliés et dossiers "cachés" y mènent droit aux coulisses.
 - **GPS d'une photo (siège) :** un smartphone marque chaque photo avec le lieu de prise de vue (geotag). Publier une photo de façade sans la nettoyer, c'est publier l'adresse exacte du bâtiment → crédibilité physique pour l'arnaque.
