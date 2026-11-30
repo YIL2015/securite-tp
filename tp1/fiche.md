@@ -51,6 +51,16 @@
 **Flag 6 — `ACME{exif_garde_tout}`** : champ User Comment d'une photo (exiftool)
 ![Flag 6 - EXIF User Comment](captures/flag6-exif-user-comment.png)
 
+**Flag 7 — `ACME{base64_facile_a_lire}`** : jeton base64 dans `notes.txt`, décodé avec `base64 -d`
+![Flag 7 - notes.txt](captures/flag7-notes-base64.png)
+![Flag 7 - décodage base64](captures/flag7-base64-decode.png)
+
+**Flag 8 — `ACME{qr_code_scanne}`** : QR code Wi-Fi lu avec `zbarimg`
+![Flag 8 - QR code](captures/flag8-qr-code-zbarimg.png)
+
+**Flag 9 — `ACME{binwalk_zip_planque}`** : ZIP caché dans `logo.png`, extrait avec `unzip`
+![Flag 9 - ZIP caché dans logo.png](captures/flag9-binwalk-zip.png)
+
 **Auteurs dans les métadonnées** (`j.lefevre`, `m.vandenberghe`) : preuve des fuites d'identifiants
 ![Auteurs dans les métadonnées](captures/metadonnees-auteurs.png)
 
