@@ -39,6 +39,9 @@
 
 ### Captures d'écran des flags
 
+**Flag 2 — `ACME{robots_cache_le_backup}`** : page `/interne-old/` (dossier signalé par `robots.txt`)
+![Flag 2 - /interne-old/](captures/flag2-interne-old.png)
+
 **Flag 3 — `ACME{zoom_sur_le_post_it}`** : post-it visible sur la photo `equipe-2024.jpg`
 ![Flag 3 - post-it](captures/flag3-post-it.png)
 
