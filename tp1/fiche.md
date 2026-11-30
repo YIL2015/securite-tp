@@ -39,6 +39,9 @@
 
 ### Captures d'écran des flags
 
+**Flag 1 — `ACME{html_source_oublie}`** : commentaire HTML oublié dans le code source de l'accueil (Ctrl+U)
+![Flag 1 - commentaire HTML](captures/flag1-code-source.png)
+
 **Flag 2 — `ACME{robots_cache_le_backup}`** : page `/interne-old/` (dossier signalé par `robots.txt`)
 ![Flag 2 - /interne-old/](captures/flag2-interne-old.png)
 
