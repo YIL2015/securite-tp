@@ -12,28 +12,30 @@
 | 7 | Chemin interne /interne-old/ (ancienne sauvegarde) | commentaire HTML + robots.txt | Ctrl+U / robots.txt | NON — fuite |
 | 8 | Note de migration interne oubliée | /interne-old/ | navigateur | NON — fuite |
 | 9 | Siège : Passage de l'Ergot 38, 1348 Ottignies-Louvain-la-Neuve | siege.jpg (GPS) | exiftool -GPSPosition + Google Maps | NON — fuite (geotag) |
-| 10 | m.vandenberghe — employé(e) absent(e) du site, IT (auteur de la procédure VPN) | procedure-vpn.docx | exiftool (Creator / Last Modified By) | NON — fuite |
-| 11 | j.lefevre = auteur du rapport (confirme le login/e-mail du CEO) | rapport-2025.pdf | exiftool (Author) | NON — fuite |
+| 10 | m.vandenberghe — employé(e) absent(e) du site, IT (auteur procédure VPN) | procedure-vpn.docx | exiftool (Creator / Last Modified By) | NON — fuite |
+| 11 | j.lefevre = auteur du rapport (confirme login/e-mail du CEO) | rapport-2025.pdf | exiftool (Author) | NON — fuite |
 | 12 | Compte Windows m.vandenberghe + arborescence C:\Users\m.vandenberghe\...\acme\procedures | procedure-vpn.docx (contenu) | lecture du docx | NON — fuite |
 | 13 | Sophie Maes = responsable du VPN | procedure-vpn.docx | lecture du docx | NON — fuite |
-| 14 | Wi-Fi invités : SSID ACME-Guest + mot de passe | post-it visible dans equipe-2024.jpg | observation de l'image | NON — fuite |
+| 14 | Wi-Fi invités : SSID ACME-Guest + mot de passe | post-it dans equipe-2024.jpg + QR code | observation / zbarimg | NON — fuite |
 | 15 | Logiciel interne : Microsoft Word 2019 | rapport-2025.pdf | exiftool (Producer) | NON — fuite |
+| 16 | Autoindex de /files/ activé (tout le dossier est listable) | notes.txt (TODO de m.vandenberghe) | lecture + navigation | NON — fuite de config |
+| 17 | Projet interne en cours : migration VPN ; photos iPhone 13 / "ACME PhotoCam 2.0" | EXIF de equipe-2024.jpg | exiftool / file | NON — fuite |
 
 ## Flags
 | # | Flag | Où (page / fichier) | Comment (outil / commande) |
 |---|------|---------------------|----------------------------|
 | 1 | ACME{html_source_oublie} | code source de la page d'accueil | commentaire HTML, Ctrl+U |
-| 2 | ACME{robots_cache_le_backup} | dossier /interne-old/ (pointé par robots.txt) | lecture de robots.txt puis navigation |
-| 3 | ACME{zoom_sur_le_post_it} | DANS la photo equipe-2024.jpg (post-it au mur) | observation visuelle de l'image |
+| 2 | ACME{robots_cache_le_backup} | /interne-old/ (pointé par robots.txt) | lecture de robots.txt + navigation |
+| 3 | ACME{zoom_sur_le_post_it} | DANS la photo equipe-2024.jpg (post-it au mur) | observation visuelle |
 | 4 | ACME{pdf_metadata_auteur} | champ Keywords de rapport-2025.pdf | exiftool |
 | 5 | ACME{docx_chemin_interne} | contenu de procedure-vpn.docx | lecture du docx |
 | 6 | ACME{exif_garde_tout} | champ User Comment d'une photo | exiftool |
-| 7 | (mission 3 — image cachée) | | |
-| 8 | (mission 3 — chaîne base64) | | |
-| 9 | (mission 3 — QR code) | | |
+| 7 | ACME{base64_facile_a_lire} | notes.txt (chaîne base64) | echo "..." \| base64 -d |
+| 8 | ACME{qr_code_scanne} | qr.png (QR code Wi-Fi) | zbarimg qr.png |
+| 9 | ACME{binwalk_zip_planque} | secret.txt caché dans logo.png (ZIP) | binwalk + unzip logo.png |
 | 10 | (mission 6 — phishing kit) | | |
 
-*(Remarque : la numérotation des flags suit l'ordre de découverte, pas l'ordre des missions — comme prévu par l'énoncé.)*
+*(Numérotation par ordre de découverte, comme prévu par l'énoncé.)*
 
 ### Captures d'écran des flags
 
@@ -53,21 +55,23 @@
 ![Auteurs dans les métadonnées](captures/metadonnees-auteurs.png)
 
 ### Pourquoi ces fuites sont dangereuses (en clair)
-- **Code source / robots.txt (flags 1-2) :** tout le monde peut lire le code d'une page (Ctrl+U) et le robots.txt. Commentaires oubliés et dossiers "cachés" y mènent droit aux coulisses.
-- **GPS d'une photo (siège) :** un smartphone marque chaque photo avec le lieu de prise de vue (geotag). Publier une photo de façade sans la nettoyer, c'est publier l'adresse exacte du bâtiment → crédibilité physique pour l'arnaque.
-- **Auteur d'un document (PDF/docx) :** le nom de l'auteur reste inscrit dans le fichier. Il révèle les logins (j.lefevre) et même un employé invisible sur le site (m.vandenberghe).
-- **Chemin Windows dans le doc :** C:\Users\m.vandenberghe\... donne le format des identifiants de l'entreprise → un fraudeur devine les logins webmail/VPN de chacun.
-- **Post-it sur une photo de bureau :** on photographie un bureau sans voir ce qui traîne au mur → on diffuse un mot de passe Wi-Fi. "EXIF garde tout", et l'image aussi.
-- **La parade existe :** nettoyer les métadonnées avant publication (outil mat2, vu en mission 7).
+- **Code source / robots.txt (1-2) :** le code d'une page (Ctrl+U) et le robots.txt sont publics ; commentaires oubliés et dossiers "cachés" mènent droit aux coulisses.
+- **GPS d'une photo (siège) :** un smartphone geotague les photos ; publier une façade non nettoyée publie l'adresse exacte.
+- **Auteur d'un document :** le nom reste dans le fichier → logins (j.lefevre) et employé invisible (m.vandenberghe).
+- **Chemin Windows :** C:\Users\m.vandenberghe\... révèle le format des identifiants → logins webmail/VPN devinables.
+- **Post-it / QR Wi-Fi :** une photo de bureau ou un QR publié livrent le mot de passe du réseau.
+- **Encoder ≠ chiffrer :** le base64 "a l'air" protégé mais se lit en une commande — zéro sécurité.
+- **L'extension ne prouve rien :** logo.png était une vraie image… avec un ZIP clandestin derrière (binwalk le trouve).
+- **Parade :** nettoyer les métadonnées (mat2), désactiver l'autoindex, ne jamais "cacher" un secret par simple encodage.
 
 ## Le profil de la cible
 | Question du fraudeur | Réponse | Source |
 |----------------------|---------|--------|
 | Qui dois-je convaincre de faire un virement ? | Nadia Peeters (comptabilité) | page factures |
 | Au nom de qui vais-je écrire ? | Jean Lefevre (CEO) | page équipe + auteur du rapport |
-| Quelle adresse e-mail vais-je imiter ? (déduite) | j.lefevre@acme-be.example (format + confirmé par la métadonnée Author du PDF) | raisonnement + rapport-2025.pdf |
-| Quand frapper ? | un vendredi (jour habituel des paiements) | page factures |
-| Quels détails internes rendront mon message crédible ? (>=2) | adresse du siège (Passage de l'Ergot 38) ; procédure VPN gérée par Sophie Maes ; compte Windows m.vandenberghe ; logiciel Word 2019 | siege.jpg / procedure-vpn.docx / rapport-2025.pdf |
+| Quelle adresse e-mail vais-je imiter ? (déduite) | j.lefevre@acme-be.example (format + confirmé par métadonnée Author) | raisonnement + rapport-2025.pdf |
+| Quand frapper ? | un vendredi (jour des paiements) | page factures |
+| Quels détails internes rendront mon message crédible ? (>=2) | adresse du siège ; procédure VPN gérée par Sophie Maes ; compte Windows m.vandenberghe ; projet "migration VPN" en cours ; Word 2019 | siege.jpg / procedure-vpn.docx / equipe-2024.jpg |
 | Par quel portail l'employé se connecte-t-il ? | webmail / VPN (à confirmer missions 4 et 6) | - |
 
 Maillon le plus facile à casser pour ACME : (à compléter à la fin)
