@@ -11,3 +11,12 @@ kali-linux-*/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# Fichiers temporaires (édition en cours)
+~WRL*.tmp
+.~lock.*
+*.swp
+*~
+
+# Réglage local des captures
+.tp-courant
