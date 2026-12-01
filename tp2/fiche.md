@@ -49,6 +49,11 @@ Limite du scan : "hôte vivant" sans port ouvert TCP ne veut pas dire "sans serv
 **2c — SNMP** (`snmpwalk -v2c -c public`) : modèle Cisco IOS 15.7(3)M3, contact noc@enum.lab, nom enum-edge-router-01, emplacement HQ Datacenter - Rack 12.
 ![snmpwalk system](captures/2c-snmpwalk-system.png)
 
+## Captures d'écran (mission 3)
+
+**3 — Identifier puis tester** : `searchsploit apache 2.4.49` liste « Apache HTTP Server 2.4.49 - Path Traversal & Remote Code Execution (RCE) ». La requête ordinaire `/etc/passwd` renvoie 404, alors que la requête encodée `/icons/.%2e/.%2e/.%2e/.%2e/etc/passwd` (avec `--path-as-is`) renvoie le contenu de /etc/passwd du conteneur : le path traversal est confirmé (lecture de fichier, pas un shell).
+![searchsploit et path traversal](captures/3-searchsploit-path-traversal.png)
+
 ## Constats expliqués
 
 ### Constat 1 — Redis exposé sans authentification
