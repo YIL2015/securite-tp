@@ -9,11 +9,11 @@ Matricule : _______________
 | 172.21.0.13 | 6379/tcp | redis | Redis 7.4.11 | base clé-valeur ; ACCÈS SANS AUTHENTIFICATION, bind * |
 | 172.21.0.14 | aucun port trouvé (top-1000 TCP) | non identifié | — | discrète ; non testé : tous les ports TCP + UDP |
 | 172.22.0.12 | 3306/tcp | mysql | MySQL 8.0.43 | base de données |
-| 172.22.0.13 | 139,445/tcp | smb | Samba smbd 4 | partage de fichiers (SMB) |
-| 172.22.0.14 | 161/udp | snmp | SNMPv1/v3, community "public" | équipement réseau (hostname enum-edge-router-01) |
+| 172.22.0.13 | 139,445/tcp | smb | Samba smbd 4 | partage de fichiers (SMB) ; partages public + staff |
+| 172.22.0.14 | 161/udp | snmp | SNMPv2c (community "public") ; Cisco IOS 15.7(3)M3 | routeur de bordure (enum-edge-router-01, HQ Datacenter Rack 12) |
 
 Note : les adresses .1 (172.21.0.1 / 172.22.0.1) sont les passerelles de Kali, pas des cibles.
-Limite du scan : "hôte vivant" sans port ouvert ne veut pas dire "sans service" — le scan par défaut ne teste que ~1000 ports TCP, ni tous les ports, ni l'UDP (Redis 6379 et SNMP 161/udp n'apparaissaient qu'avec un scan ciblé).
+Limite du scan : "hôte vivant" sans port ouvert TCP ne veut pas dire "sans service" — le scan par défaut ne teste que ~1000 ports TCP, ni tous les ports, ni l'UDP (Redis 6379 et SNMP 161/udp n'apparaissaient qu'avec un scan ciblé).
 
 ## Captures d'écran (mission 1)
 
@@ -32,24 +32,48 @@ Limite du scan : "hôte vivant" sans port ouvert ne veut pas dire "sans service"
 **1d — `redis-info`** : version, OS, rôle master, écoute sur toutes les interfaces (`*`), obtenus sans identifiant.
 ![NSE redis-info](captures/1d-nse-redis-info.png)
 
-## Constats expliqués (au moins 2)
+## Captures d'écran (mission 2)
+
+**2a — SMB en invité** (`smbclient -U '%' -N`) : partages public, staff et IPC$ listés ; `policy.txt` lisible en invité révèle le compte de sauvegarde `adminservice` ; `staff` refusé (NT_STATUS_ACCESS_DENIED), refus attendu.
+![SMB invité](captures/2a-smb-invite-public-staff.png)
+
+**2b — MySQL avec le compte root fourni** : bases présentes, dont `employees`.
+![MySQL show databases](captures/2b-mysql-show-databases.png)
+
+**2b — Tables sensibles** : `system_config` contient backup_user / backup_pw en clair ; `salaries` contient salaires et comptes bancaires (données métier sensibles).
+![MySQL system_config et salaries](captures/2b-mysql-system-config-salaries.png)
+
+**2b — Table `employees`** : on y retrouve `adminservice` (Backup Service Account), le même compte que dans policy.txt.
+![MySQL employees](captures/2b-mysql-employees.png)
+
+**2c — SNMP** (`snmpwalk -v2c -c public`) : modèle Cisco IOS 15.7(3)M3, contact noc@enum.lab, nom enum-edge-router-01, emplacement HQ Datacenter - Rack 12.
+![snmpwalk system](captures/2c-snmpwalk-system.png)
+
+## Constats expliqués
 
 ### Constat 1 — Redis exposé sans authentification
 - Preuve : `nmap -p6379 --script redis-info 172.21.0.13` renvoie version, OS, mémoire, rôle (master), adresses d'écoute — sans aucun identifiant.
-- Condition d'accès : AUCUNE authentification ; Redis écoute sur toutes les interfaces (bind *), donc accessible depuis tout le segment 172.21.0.0/24.
-- Risque : n'importe quelle machine du réseau peut lire et écrire les données Redis (et potentiellement pivoter plus loin).
-- Recommandation : activer un mot de passe (requirepass), restreindre l'écoute à 127.0.0.1, filtrer le port 6379 au niveau réseau. Vérification : relancer redis-info → l'accès doit être refusé, tout en laissant l'application légitime se connecter.
+- Condition d'accès : AUCUNE authentification ; Redis écoute sur toutes les interfaces (bind *) → accessible depuis tout le segment 172.21.0.0/24.
+- Risque : n'importe quelle machine du réseau peut lire/écrire les données Redis (et potentiellement pivoter).
+- Recommandation : activer un mot de passe (requirepass), restreindre l'écoute à 127.0.0.1, filtrer le port 6379. Vérification : relancer redis-info → accès refusé, tout en laissant l'application légitime se connecter.
 
-### Constat 2 — (à compléter en Mission 2)
-- Preuve :
-- Condition d'accès :
-- Risque :
-- Recommandation :
+### Constat 2 — Secret de sauvegarde stocké en clair (SMB + MySQL)
+- Preuve : le partage SMB public (`policy.txt`) + le roster (compte jdoe) nomment le compte `adminservice` ; `SELECT * FROM system_config;` (MySQL, root fourni) affiche backup_user=adminservice et backup_pw=BaK-2024-c0ld! en clair.
+- Condition d'accès : nom du compte lisible en INVITÉ (SMB public) ; mot de passe lisible avec un COMPTE ADMIN fourni (root MySQL).
+- Risque : réutilisation d'identifiants — ce mot de passe pourrait ouvrir d'autres services. PROUVÉ : le secret est lisible. PAS PROUVÉ : qu'il fonctionne ailleurs (non testé).
+- Recommandation : ne jamais stocker de mot de passe en clair dans une base ; retirer la ligne de system_config, faire tourner (rotate) le mot de passe adminservice, restreindre l'accès à la table. Vérification : relire system_config → plus aucun secret ; tester que la sauvegarde légitime fonctionne toujours.
+
+### Constat 3 — SNMP : community triviale et en clair
+- Preuve : `snmpwalk -v2c -c public 172.22.0.14 1.3.6.1.2.1.1` renvoie modèle (Cisco IOS 15.7(3)M3), nom, contact, emplacement physique. Capture tshark : la community "public" apparaît en clair dans chaque paquet.
+- Condition d'accès : secret partagé TRIVIAL (community "public" = valeur par défaut) ; de plus non chiffré (SNMPv2c).
+- Risque : profil complet de l'équipement (version → CVE, emplacement physique → attaque physique/prétexte) ; la community se capture par simple écoute.
+- Recommandation : passer à SNMPv3 (authentification + chiffrement) OU au minimum changer la community et filtrer l'accès SNMP (ACL/pare-feu). Un secret plus long NE corrige PAS l'absence de chiffrement.
 
 ## Mission 2d — Trace réseau (PCAP)
-- Ce qu'un observateur apprend sans avoir vu mon terminal :
-- La community SNMP lisible en clair :
-- Un secret plus long corrigerait-il l'absence de chiffrement ? :
+- Observateur sans avoir vu mon terminal : il voit qui parle à qui (172.22.0.1 ↔ 172.22.0.14), que c'est du SNMP, et la community "public" en clair — réutilisable.
+- Community lisible : oui, "public" visible dans chaque paquet (tshark -e snmp.community).
+- Un secret plus long suffirait-il ? Non : il voyagerait quand même en clair. Le problème est l'absence de chiffrement → solution SNMPv3.
+- Voir le trafic ne prouve PAS qu'un IDS a déclenché une alerte (observer ≠ détecter).
 
 ## Mission 3 — Une version, une CVE, une preuve
 - Bannière du serveur :
