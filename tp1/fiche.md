@@ -7,7 +7,7 @@
 | 2 | Sophie Maes — Responsable IT — s.maes@acme-be.example | page équipe | navigateur | Oui (volontaire) |
 | 3 | Karim Haddad — Développeur — k.haddad@acme-be.example | page équipe | navigateur | Oui (volontaire) |
 | 4 | Nadia Peeters — Comptabilité — factures@acme-be.example | page factures | navigateur | Oui (volontaire) |
-| 5 | Format des e-mails : initiale_prénom.nom@acme-be.example | déduit des adresses visibles | raisonnement | Oui (déductible) |
+| 5 | Format des e-mails : initiale_prénom.nom@acme-be.example | adresses visibles + placeholder du webmail | raisonnement | Oui (déductible) |
 | 6 | Paiements traités chaque vendredi | page factures | navigateur | Oui (volontaire) |
 | 7 | Chemin interne /interne-old/ (ancienne sauvegarde) | commentaire HTML + robots.txt | Ctrl+U / robots.txt | NON — fuite |
 | 8 | Note de migration interne oubliée | /interne-old/ | navigateur | NON — fuite |
@@ -18,8 +18,9 @@
 | 13 | Sophie Maes = responsable du VPN | procedure-vpn.docx | lecture du docx | NON — fuite |
 | 14 | Wi-Fi invités : SSID ACME-Guest + mot de passe | post-it dans equipe-2024.jpg + QR code | observation / zbarimg | NON — fuite |
 | 15 | Logiciel interne : Microsoft Word 2019 | rapport-2025.pdf | exiftool (Producer) | NON — fuite |
-| 16 | Autoindex de /files/ activé (tout le dossier est listable) | notes.txt (TODO de m.vandenberghe) | lecture + navigation | NON — fuite de config |
+| 16 | Autoindex de /files/ activé (tout le dossier listable) | notes.txt (TODO de m.vandenberghe) | lecture + navigation | NON — fuite de config |
 | 17 | Projet interne en cours : migration VPN ; photos iPhone 13 / "ACME PhotoCam 2.0" | EXIF de equipe-2024.jpg | exiftool / file | NON — fuite |
+| 18 | Portail de connexion du personnel : /webmail.html | site ACME | navigateur | Oui (volontaire) |
 
 ## Flags
 | # | Flag | Où (page / fichier) | Comment (outil / commande) |
@@ -33,7 +34,7 @@
 | 7 | ACME{base64_facile_a_lire} | notes.txt (chaîne base64) | echo "..." \| base64 -d |
 | 8 | ACME{qr_code_scanne} | qr.png (QR code Wi-Fi) | zbarimg qr.png |
 | 9 | ACME{binwalk_zip_planque} | secret.txt caché dans logo.png (ZIP) | binwalk + unzip logo.png |
-| 10 | (mission 6 — phishing kit) | | |
+| 10 | (non trouvé en séance) | login.php (action du formulaire webmail) | à récupérer via la capture SET |
 
 *(Numérotation par ordre de découverte, comme prévu par l'énoncé.)*
 
@@ -71,36 +72,37 @@
 ![Auteurs dans les métadonnées](captures/metadonnees-auteurs.png)
 
 ### Pourquoi ces fuites sont dangereuses (en clair)
-- **Code source / robots.txt (1-2) :** le code d'une page (Ctrl+U) et le robots.txt sont publics ; commentaires oubliés et dossiers "cachés" mènent droit aux coulisses.
+- **Code source / robots.txt :** le code d'une page (Ctrl+U) et le robots.txt sont publics ; commentaires oubliés et dossiers "cachés" mènent droit aux coulisses.
 - **GPS d'une photo (siège) :** un smartphone geotague les photos ; publier une façade non nettoyée publie l'adresse exacte.
 - **Auteur d'un document :** le nom reste dans le fichier → logins (j.lefevre) et employé invisible (m.vandenberghe).
 - **Chemin Windows :** C:\Users\m.vandenberghe\... révèle le format des identifiants → logins webmail/VPN devinables.
 - **Post-it / QR Wi-Fi :** une photo de bureau ou un QR publié livrent le mot de passe du réseau.
-- **Encoder ≠ chiffrer :** le base64 "a l'air" protégé mais se lit en une commande — zéro sécurité.
+- **Encoder n'est pas chiffrer :** le base64 "a l'air" protégé mais se lit en une commande — zéro sécurité.
 - **L'extension ne prouve rien :** logo.png était une vraie image… avec un ZIP clandestin derrière (binwalk le trouve).
-- **Parade :** nettoyer les métadonnées (mat2), désactiver l'autoindex, ne jamais "cacher" un secret par simple encodage.
+- **Parade :** nettoyer les métadonnées (mat2), fermer l'autoindex, ne jamais "cacher" un secret par simple encodage.
 
 ## Le profil de la cible
 | Question du fraudeur | Réponse | Source |
 |----------------------|---------|--------|
 | Qui dois-je convaincre de faire un virement ? | Nadia Peeters (comptabilité) | page factures |
 | Au nom de qui vais-je écrire ? | Jean Lefevre (CEO) | page équipe + auteur du rapport |
-| Quelle adresse e-mail vais-je imiter ? (déduite) | j.lefevre@acme-be.example (format + confirmé par métadonnée Author) | raisonnement + rapport-2025.pdf |
+| Quelle adresse e-mail vais-je imiter ? (déduite) | j.lefevre@acme-be.example | format (confirmé par le webmail) + rapport-2025.pdf |
 | Quand frapper ? | un vendredi (jour des paiements) | page factures |
-| Quels détails internes rendront mon message crédible ? (>=2) | adresse du siège ; procédure VPN gérée par Sophie Maes ; compte Windows m.vandenberghe ; projet "migration VPN" en cours ; Word 2019 | siege.jpg / procedure-vpn.docx / equipe-2024.jpg |
-| Par quel portail l'employé se connecte-t-il ? | webmail / VPN (à confirmer missions 4 et 6) | - |
+| Quels détails internes rendront mon message crédible ? (>=2) | adresse du siège ; projet "migration VPN" ; procédure gérée par Sophie Maes ; compte Windows m.vandenberghe ; Word 2019 | siege.jpg / procedure-vpn.docx / equipe-2024.jpg |
+| Par quel portail l'employé se connecte-t-il ? | http://localhost:8080/webmail.html (webmail ACME) | site ACME |
 
-Maillon le plus facile à casser pour ACME : (à compléter à la fin)
+**Maillon le plus facile à casser pour ACME : la double validation des virements.**
+Toute l'attaque ne sert qu'à déclencher un paiement. Si chaque virement demandé par e-mail doit être reconfirmé par un 2e canal connu (ex. un appel direct au CEO), même un faux e-mail parfait de "Jean Lefevre" échoue : l'argent ne part pas. C'est une simple procédure interne (aucune technologie, aucun coût), et elle protège quelle que soit la quantité d'infos récoltées en amont.
 
 ## Le phishing kit (mission 6)
-- Ce qui trahissait le faux portail :
-- Pourquoi le MFA protège :
-- Pourquoi un gestionnaire de mots de passe protège :
+- **Ce qui trahissait le faux portail :** la page clonée était visuellement IDENTIQUE à la vraie (même logo, mêmes champs). Le seul détail qui trahissait la supercherie était l'URL dans la barre d'adresse : 127.0.0.1 au lieu du vrai domaine d'ACME. Il faut donc toujours vérifier l'adresse, jamais seulement l'apparence.
+- **Pourquoi le MFA protège :** même si l'attaquant capture le mot de passe via le faux portail, il lui manque le 2e facteur (code sur le téléphone). Sans lui, impossible de se connecter → le mot de passe volé ne sert à rien.
+- **Pourquoi un gestionnaire de mots de passe protège :** il ne remplit automatiquement les identifiants que sur le vrai domaine enregistré. Sur une fausse URL (127.0.0.1), il ne reconnaît pas le site et ne propose rien — c'est un signal d'alerte, et le vrai mot de passe n'est jamais saisi dans la fausse page.
 
 ## Recommandations pour ACME (3, dont une anti-phishing)
-1.
-2.
-3. (anti-phishing)
+1. **Réduire les fuites de fichiers :** nettoyer les métadonnées de tout fichier publié (mat2 / exiftool avant mise en ligne), désactiver l'autoindex de /files/, supprimer les commentaires, dossiers oubliés (/interne-old/) et entrées robots.txt qui pointent vers du sensible.
+2. **Limiter l'exposition d'infos internes :** éviter de publier des photos de bureau non nettoyées (post-it, écrans, QR Wi-Fi) et les détails qui facilitent l'usurpation (projets en cours, outils, organigramme trop précis).
+3. **(Anti-phishing) Activer le MFA sur le webmail/VPN ET imposer la double validation des virements** par un 2e canal connu ; former le personnel à vérifier l'URL avant de saisir un mot de passe.
 
 ## Une action pour moi
--
+- Activer le MFA sur mes comptes principaux, utiliser un gestionnaire de mots de passe, vérifier mes fuites sur haveibeenpwned, et ne pas réutiliser le même pseudo partout.
