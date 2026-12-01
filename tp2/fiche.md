@@ -15,6 +15,23 @@ Matricule : _______________
 Note : les adresses .1 (172.21.0.1 / 172.22.0.1) sont les passerelles de Kali, pas des cibles.
 Limite du scan : "hôte vivant" sans port ouvert ne veut pas dire "sans service" — le scan par défaut ne teste que ~1000 ports TCP, ni tous les ports, ni l'UDP (Redis 6379 et SNMP 161/udp n'apparaissaient qu'avec un scan ciblé).
 
+## Captures d'écran (mission 1)
+
+**1a — Host discovery** (`sudo nmap -sn` sur les deux segments) : 4 hôtes + passerelle .1 sur 172.21.0.0/24, 3 hôtes + .1 sur 172.22.0.0/24.
+![Host discovery](captures/1a-host-discovery.png)
+
+**1b — Scan de services** (`nmap -sV`) : Apache 2.4.69 sur .10, OpenSSH 8.9p1 sur .11 ; .13 n'affiche aucun port ouvert dans les 1000 ports par défaut.
+![Scan -sV DMZ et LAN](captures/1b-scan-sV-dmz-lan.png)
+
+**1b — Scans ciblés** : Redis 7.4.11 apparaît sur 172.21.0.13:6379 ; SNMP (161/udp, community public) sur 172.22.0.14, hôte enum-edge-router-01.
+![Scan Redis et SNMP UDP](captures/1b-scan-redis-snmp-udp.png)
+
+**1d — Scripts NSE par défaut** (`nmap -sC`) : méthode HTTP TRACE signalée sur .10, clés d'hôte SSH sur .11.
+![NSE -sC](captures/1d-nse-sC-web-ssh.png)
+
+**1d — `redis-info`** : version, OS, rôle master, écoute sur toutes les interfaces (`*`), obtenus sans identifiant.
+![NSE redis-info](captures/1d-nse-redis-info.png)
+
 ## Constats expliqués (au moins 2)
 
 ### Constat 1 — Redis exposé sans authentification
