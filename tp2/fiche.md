@@ -9,11 +9,11 @@ Matricule : 134869
 | 172.21.0.13 | 6379/tcp | redis | Redis 7.4.11 | base clé-valeur ; ACCÈS SANS AUTHENTIFICATION, bind * |
 | 172.21.0.14 | aucun port trouvé (top-1000 TCP) | non identifié | — | discrète ; non testé : tous les ports TCP + UDP |
 | 172.22.0.12 | 3306/tcp | mysql | MySQL 8.0.43 | base de données |
-| 172.22.0.13 | 139,445/tcp | smb | Samba smbd 4 | partage de fichiers (SMB) ; partages public + staff |
+| 172.22.0.13 | 139,445/tcp | smb | Samba smbd 4 | partage de fichiers ; partages public + staff |
 | 172.22.0.14 | 161/udp | snmp | SNMPv2c (community "public") ; Cisco IOS 15.7(3)M3 | routeur de bordure (enum-edge-router-01, HQ Datacenter Rack 12) |
 
 Note : les adresses .1 (172.21.0.1 / 172.22.0.1) sont les passerelles de Kali, pas des cibles.
-Limite du scan : "hôte vivant" sans port ouvert TCP ne veut pas dire "sans service" — le scan par défaut ne teste que ~1000 ports TCP, ni tous les ports, ni l'UDP (Redis 6379 et SNMP 161/udp n'apparaissaient qu'avec un scan ciblé).
+Limite du scan : "hôte vivant" sans port TCP ouvert ne veut pas dire "sans service" — le scan par défaut ne teste que ~1000 ports TCP, ni tous les ports, ni l'UDP (Redis 6379 et SNMP 161/udp n'apparaissaient qu'avec un scan ciblé).
 
 ## Captures d'écran (mission 1)
 
@@ -63,10 +63,10 @@ Limite du scan : "hôte vivant" sans port ouvert TCP ne veut pas dire "sans serv
 - Recommandation : activer un mot de passe (requirepass), restreindre l'écoute à 127.0.0.1, filtrer le port 6379. Vérification : relancer redis-info → accès refusé, tout en laissant l'application légitime se connecter.
 
 ### Constat 2 — Secret de sauvegarde stocké en clair (SMB + MySQL)
-- Preuve : le partage SMB public (`policy.txt`) + le roster (compte jdoe) nomment le compte `adminservice` ; `SELECT * FROM system_config;` (MySQL, root fourni) affiche backup_user=adminservice et backup_pw=BaK-2024-c0ld! en clair.
+- Preuve : le partage SMB public (policy.txt) + le roster (compte jdoe) nomment le compte `adminservice` ; `SELECT * FROM system_config;` (MySQL, root fourni) affiche backup_user=adminservice et backup_pw=BaK-2024-c0ld! en clair.
 - Condition d'accès : nom du compte lisible en INVITÉ (SMB public) ; mot de passe lisible avec un COMPTE ADMIN fourni (root MySQL).
 - Risque : réutilisation d'identifiants — ce mot de passe pourrait ouvrir d'autres services. PROUVÉ : le secret est lisible. PAS PROUVÉ : qu'il fonctionne ailleurs (non testé).
-- Recommandation : ne jamais stocker de mot de passe en clair dans une base ; retirer la ligne de system_config, faire tourner (rotate) le mot de passe adminservice, restreindre l'accès à la table. Vérification : relire system_config → plus aucun secret ; tester que la sauvegarde légitime fonctionne toujours.
+- Recommandation : ne jamais stocker de mot de passe en clair dans une base ; retirer la ligne de system_config, faire une rotation du mot de passe adminservice, restreindre l'accès à la table. Vérification : relire system_config → plus aucun secret ; vérifier que la sauvegarde légitime fonctionne toujours.
 
 ### Constat 3 — SNMP : community triviale et en clair
 - Preuve : `snmpwalk -v2c -c public 172.22.0.14 1.3.6.1.2.1.1` renvoie modèle (Cisco IOS 15.7(3)M3), nom, contact, emplacement physique. Capture tshark : la community "public" apparaît en clair dans chaque paquet.
@@ -80,20 +80,20 @@ Limite du scan : "hôte vivant" sans port ouvert TCP ne veut pas dire "sans serv
 - Un secret plus long suffirait-il ? Non : il voyagerait quand même en clair. Le problème est l'absence de chiffrement → solution SNMPv3.
 - Voir le trafic ne prouve PAS qu'un IDS a déclenché une alerte (observer ≠ détecter).
 
-## Mission 3 — Une version, une CVE, une preuve
-- Bannière du serveur :
-- CVE associée :
-- Conditions (config requise, pas juste la version) :
-- Preuve du test (requête + code de réponse) :
-- Impact réellement obtenu :
-- Correction recommandée :
+## Mission 3 — Une version, une CVE, une preuve (CVE-2021-41773)
+- Bannière du serveur : Apache httpd 2.4.49 (curl -I sur 127.0.0.1:8080).
+- CVE associée : CVE-2021-41773 (path traversal), trouvée via searchsploit apache 2.4.49.
+- Conditions : la version 2.4.49 NE suffit PAS seule — il faut aussi une config vulnérable (répertoire non restreint type /icons/, pas en "require all denied"). Version + configuration.
+- Preuve du test : `curl --path-as-is 'http://127.0.0.1:8080/icons/.%2e/.%2e/.%2e/.%2e/etc/passwd'` renvoie le contenu de /etc/passwd ; une requête normale /etc/passwd renvoie 404. Le %2e est un point ENCODÉ qui contourne le filtre bloquant les ".." en clair (lien TP1 : encoder n'est pas chiffrer ni sécuriser).
+- Impact réellement obtenu : LECTURE d'un fichier système (liste des comptes). PAS les mots de passe (hashés dans /etc/shadow), PAS un shell / contrôle du système.
+- Correction recommandée : mettre à jour Apache vers 2.4.51+ (la 2.4.50 ne corrigeait que partiellement) et mettre "require all denied" sur les répertoires hors du dossier web.
 
 ## Mission 4 (optionnelle) — D'un vieux service à un shell
-- Service + version :
+- Service + version : (non réalisée)
 - Ce que l'accès permet :
 - Différence avec la lecture de fichier de la M3 :
 - Protection qui empêcherait l'exploitation :
 
 ## Conclusion
-- À corriger en premier (et pourquoi) :
-- Comment vérifier ce choix sans casser les usages utiles :
+- À corriger en premier : le serveur Apache vulnérable (CVE-2021-41773) — vulnérabilité PUBLIQUE, exploit connu, potentiellement une exécution de code à distance (RCE) si mod_cgi est actif ; un simple patch (2.4.51+) ferme un trou CONFIRMÉ. Dans la foulée, fermer Redis (accès réseau sans authentification, porte grande ouverte).
+- Comment vérifier sans casser les usages utiles : rejouer le test path traversal → doit renvoyer 404, et vérifier que les pages légitimes s'affichent toujours ; pour Redis, relancer redis-info → doit être refusé, en confirmant que l'application légitime se connecte encore.
