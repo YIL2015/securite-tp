@@ -5,23 +5,66 @@ Matricule : 134869
 
 ## Exercice 1 — ARP cache poisoning, puis MITM (T1557.002, T1040)
 
-### Fait
+Labo SEED — ARP Cache Poisoning Attack Lab.
 
-### Observé
-- Task 1A (request) :
-- Task 1B (reply) :
-- Task 1C (gratuitous ARP) :
-- Task 2 (MITM Telnet + Wireshark) :
+### Environnement
+3 conteneurs Docker sur le réseau local 10.9.0.0/24 :
+- Hôte A (victime)   : IP 10.9.0.5     MAC 22:77:ab:67:f1:a8
+- Hôte B (victime)   : IP 10.9.0.6     MAC 32:e2:65:d4:30:f6
+- Hôte M (attaquant) : IP 10.9.0.105   MAC 2a:e7:ed:58:2b:17
 
-### Compris
-- Sur quoi repose la confiance d'ARP, et l'attaquant peut-il l'imiter ?
-- Pourquoi une request forgée et une reply non sollicitée n'ont pas le même effet :
-- Ce qui aurait empêché de lire le mot de passe :
-- Défense :
-- Pilier CIA menacé :
+Cadre : tout se fait en local dans la VM, sur le réseau Docker isolé du labo. Aucune action hors de cet environnement.
+
+### Task 1 — Empoisonnement du cache ARP
+
+**Fait**
+Objectif : faire croire à A que l'IP de B (10.9.0.6) correspond à la MAC de l'attaquant M. Ainsi, le trafic que A envoie vers B part en réalité chez M.
+Méthode : fabrication de paquets ARP avec Scapy, lancés depuis M, puis vérification du cache de A avec `arp -n`. Vérification systématique AVANT / APRÈS, cache remis à zéro entre chaque test avec `arp -d 10.9.0.6`.
+
+**Observé**
+
+*Variante 1.A — fausse REQUÊTE ARP (op=1)* — `docker exec M-10.9.0.105 python3 /volumes/task1a.py`
+- AVANT : 10.9.0.6 → 32:e2:65:d4:30:f6 (vraie MAC de B)
+- APRÈS : 10.9.0.6 → 2a:e7:ed:58:2b:17 (MAC de M)
+- => l'attaque **FONCTIONNE**.
+
+*Variante 1.B — fausse RÉPONSE ARP (op=2)*
+- Scénario 1 (entrée de B déjà présente) : APRÈS : 10.9.0.6 → 32:e2:65:d4:30:f6 (inchangé) => **ÉCHEC**, la réponse non sollicitée est ignorée.
+- Scénario 2 (entrée de B absente) : APRÈS : aucune entrée pour 10.9.0.6 => **ÉCHEC**, aucune entrée créée.
+
+*Variante 1.C — ARP gratuit (gratuitous)*
+- Scénario 1 (entrée de B déjà présente) : AVANT 10.9.0.6 → 32:e2:65:d4:30:f6 ; APRÈS 10.9.0.6 → 2a:e7:ed:58:2b:17 => **FONCTIONNE**, l'entrée existante est mise à jour.
+- Scénario 2 (entrée de B absente) : [À COMPLÉTER avec ma dernière capture — entrée créée ou non]
+
+**Tableau récapitulatif**
+
+| Variante | Entrée déjà présente | Pas d'entrée |
+|---|---|---|
+| Requête (1.A) | OK (empoisonne) | OK (crée l'entrée) |
+| Réponse (1.B) | ÉCHEC (ignorée) | ÉCHEC (ignorée) |
+| ARP gratuit (1.C) | OK (met à jour) | [à confirmer] |
+
+**Compris**
+- ARP n'implémente AUCUNE sécurité : une machine croit la correspondance IP → MAC qu'on lui annonce, sans la vérifier.
+- Les trois variantes ne se valent pas :
+  - une REQUÊTE forgée est toujours acceptée : la machine retient l'expéditeur, comme pour du trafic normal ;
+  - une RÉPONSE non sollicitée est ignorée par un Linux récent (paramètre noyau `arp_accept = 0`) ;
+  - un ARP GRATUIT peut mettre à jour une entrée existante, mais (en général) n'en crée pas une nouvelle.
+- => *Pourquoi une requête et une réponse n'ont pas le même effet* : la requête est traitée comme attendue, la réponse non sollicitée est traitée avec méfiance.
+- Conséquence : une fois le cache empoisonné, A envoie vers M ce qu'elle croit envoyer à B. C'est la base d'une attaque de l'homme du milieu (MITM).
+- Pilier CIA menacé : la CONFIDENTIALITÉ (lecture du trafic), et l'INTÉGRITÉ si l'attaquant modifie les paquets au passage.
+
+**Défenses**
+- Entrées ARP STATIQUES pour les hôtes critiques (ne peuvent plus être écrasées par une annonce forgée).
+- Surveillance ARP (ex. arpwatch) ou Dynamic ARP Inspection (DAI) sur les switches manageables.
+- CHIFFRER les communications (ex. SSH au lieu de Telnet) : même placé au milieu, l'attaquant ne lit rien d'exploitable.
+
+### Task 2 — MITM sur Telnet [À COMPLÉTER]
+Empoisonnement simultané de A et B, activation du relais (IP forwarding) sur M, puis capture Wireshark de la session Telnet pour lire l'identifiant et le mot de passe (seed / dees) en clair.
+(Section à compléter après réalisation.)
 
 ### Captures
-<!-- À fournir : cache ARP de la victime AVANT / APRÈS ; Wireshark où l'on lit identifiant + mot de passe -->
+<!-- À fournir : cache ARP de la victime AVANT / APRÈS (Task 1) ; Wireshark où l'on lit identifiant + mot de passe (Task 2) -->
 
 ## Exercice 2 — DNS cache poisoning (T1557)
 
