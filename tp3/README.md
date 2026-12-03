@@ -64,7 +64,20 @@ Empoisonnement simultané de A et B, activation du relais (IP forwarding) sur M,
 (Section à compléter après réalisation.)
 
 ### Captures
-<!-- À fournir : cache ARP de la victime AVANT / APRÈS (Task 1) ; Wireshark où l'on lit identifiant + mot de passe (Task 2) -->
+
+**Environnement — `ip addr` des 3 conteneurs** : confirme les IP et MAC relevées (A 10.9.0.5 / 22:77:ab:67:f1:a8, B 10.9.0.6 / 32:e2:65:d4:30:f6, M 10.9.0.105 / 2a:e7:ed:58:2b:17).
+![ip addr des trois conteneurs](captures/1-env-ip-addr.png)
+
+**Task 1.A — le script `task1a.py`** : paquet ARP forgé (op=1, « je suis B 10.9.0.6, ma MAC est celle de M »), variables d'adresses en tête.
+![Script task1a.py](captures/1a-script-task1a.png)
+
+**Task 1.A — cache ARP de A AVANT** : `arp -n` sur A montre 10.9.0.6 → 32:e2:65:d4:30:f6, la vraie MAC de B.
+![Cache ARP avant](captures/1a-arp-avant.png)
+
+**Task 1.A — cache ARP de A APRÈS** : après l'attaque, 10.9.0.6 → 2a:e7:ed:58:2b:17, la MAC de l'attaquant M : empoisonnement confirmé.
+![Cache ARP après](captures/1a-arp-apres.png)
+
+<!-- Encore à fournir : Task 2 — capture Wireshark où l'on lit identifiant + mot de passe (seed / dees) -->
 
 ## Exercice 2 — DNS cache poisoning (T1557)
 
