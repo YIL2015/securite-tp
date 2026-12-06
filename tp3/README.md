@@ -161,19 +161,63 @@ Explication : le script répond directement à la requête de la victime (il se 
 **Dump du cache du résolveur** (`cat /var/cache/bind/dump.db`) : on n'y voit que les serveurs racine, pas d'entrée durable pour example.net — l'attaque gagne la course sur chaque requête sans empoisonner durablement le cache de BIND.
 ![Dump du cache BIND](captures/2-cache-dump.png)
 
-## Exercice 3 — SYN flood (T1499.001)
+## Exercice 3 — SYN flood (déni de service) (T1499.001)
 
-### Fait
+Labo SEED — TCP/IP Attack Lab.
 
-### Observé
+### Environnement
+Conteneurs Docker sur le réseau local isolé 10.9.0.0/24 :
+- Victime : `victim-10.9.0.5` (serveur telnet, port 23)
+- Users : `user1-10.9.0.6`, `user2-10.9.0.7`
+- Attaquant : `seed-attacker`
 
-### Compris
-- Pourquoi le serveur est vulnérable dès le SYN :
-- Pourquoi le labo désactive exprès une protection sur la victime :
-- SYN cookies (Task 1.3) :
-- Pilier CIA menacé :
+Le labo DÉSACTIVE volontairement les SYN cookies sur la victime (`net.ipv4.tcp_syncookies = 0`).
+Cadre : tout en local dans la VM, sur le réseau Docker isolé du labo.
+
+### Task 1.1 — SYN flood en Python
+
+**Fait**
+Objectif : saturer la file des connexions « à moitié ouvertes » de la victime pour empêcher les connexions légitimes (déni de service).
+
+Rappel du mécanisme :
+- Ouverture TCP = poignée de main en 3 temps : SYN → SYN-ACK → ACK.
+- Dès le SYN-ACK, le serveur RÉSERVE une place (connexion à moitié ouverte) en attendant l'ACK final.
+- Le flood envoie des milliers de SYN sans jamais répondre → les places s'accumulent → la file se remplit → plus de place pour les vraies connexions.
+
+Méthode : script Scapy (`synflood.py`) lancé depuis l'attaquant. Il envoie en boucle des SYN vers le port 23 de la victime, avec une fausse IP source aléatoire (`RandIP()`) à chaque paquet.
+```python
+ip  = IP(dst="10.9.0.5")
+tcp = TCP(dport=23, flags="S")
+pkt = ip/tcp
+pkt[IP].src    = RandIP()      # fausse IP source
+pkt[TCP].sport = RandShort()
+send(pkt, loop=1, verbose=0)
+```
+Problème technique résolu en cours de route : le conteneur victime s'arrêtait aussitôt, car sa commande de démarrage lançait un `iptables` qui échouait (module noyau `filter` absent sur la Kali), ce qui coupait le reste (démarrage du telnet + maintien du conteneur). Corrigé (module chargé / commande rendue non bloquante) pour que la victime reste active.
+
+**Observé**
+- AVANT l'attaque : user1 se connecte normalement en telnet à la victime (prompt de login affiché).
+- PENDANT le flood : `netstat -tn | grep SYN_RECV | wc -l` sur la victime montre les connexions à moitié ouvertes accumulées. Compteur observé : jusqu'à ~97, puis ~25 après réduction du backlog.
+- MAIS : un utilisateur légitime (user2) arrivait ENCORE à se connecter.
+
+**Observation / limite (point important du rapport)**
+Le flood en Python/Scapy est TROP LENT pour saturer durablement la file d'attente d'un Linux récent : le compteur SYN_RECV monte (~97) mais se stabilise, car les anciennes entrées expirent aussi vite que les nouvelles arrivent → il reste toujours de la place pour une vraie connexion. Même en lançant plusieurs instances en parallèle et en réduisant le backlog, le déni de service COMPLET (blocage des connexions légitimes) n'a pas été atteint avec la version Python.
+- ⇒ C'est exactement pour cela que le labo SEED fournit aussi une version en C, bien plus rapide (sautée ici : pas de compilateur). Un vrai outil (ex. hping3) ou la version C saturerait la file et bloquerait les connexions légitimes.
+- ⇒ Leçon défensive : un grand backlog + un matériel rapide constituent déjà une première résistance à un flood lent ; mais la vraie protection reste les SYN cookies.
+
+**Compris**
+- Le serveur est vulnérable DÈS le SYN : il réserve des ressources avant même que la connexion soit confirmée par l'ACK final.
+- SYN cookies : avec eux, le serveur ne réserve plus de ressource avant la fin de la poignée de main (il encode l'état dans le numéro de séquence du SYN-ACK). Résultat : les vraies connexions passent même quand la file est pleine → l'attaque est neutralisée.
+- Réponse à la question de débrief (« pourquoi le labo désactive-t-il exprès une protection sur la victime ? ») : parce que SANS désactiver les SYN cookies, l'attaque ne fonctionne pas du tout. Le labo les coupe pour rendre la vulnérabilité observable — ce qui prouve, au passage, leur efficacité.
+- Pilier CIA menacé : la DISPONIBILITÉ (le service devient inaccessible aux utilisateurs légitimes).
+
+**Défenses**
+- SYN cookies (la protection clé, celle que le labo désactive).
+- Backlog plus grand et limitation de débit (rate limiting) des SYN.
+- Anti-spoofing en bordure de réseau (rejeter les IP source falsifiées — ingress/egress filtering).
+- Équipements / services anti-DDoS en amont pour un flood à grande échelle.
 
 ### Captures
-<!-- À fournir : nombre de connexions SYN_RECV pendant le flood ; connexion légitime qui échoue (puis réussit après l'arrêt) -->
+<!-- À fournir si rejoué : compteur netstat SYN_RECV pendant le flood ; connexion légitime (user2). Le flood Python ne bloquant pas les connexions, la capture « connexion qui échoue » n'a pas été obtenue — voir l'observation/limite ci-dessus. -->
 
 ## Conclusion — ce que les trois attaques ont en commun
