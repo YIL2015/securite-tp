@@ -59,9 +59,18 @@ Méthode : fabrication de paquets ARP avec Scapy, lancés depuis M, puis vérifi
 - Surveillance ARP (ex. arpwatch) ou Dynamic ARP Inspection (DAI) sur les switches manageables.
 - CHIFFRER les communications (ex. SSH au lieu de Telnet) : même placé au milieu, l'attaquant ne lit rien d'exploitable.
 
-### Task 2 — MITM sur Telnet [À COMPLÉTER]
-Empoisonnement simultané de A et B, activation du relais (IP forwarding) sur M, puis capture Wireshark de la session Telnet pour lire l'identifiant et le mot de passe (seed / dees) en clair.
-(Section à compléter après réalisation.)
+### Task 2 — MITM sur Telnet
+
+**Fait**
+Empoisonnement SIMULTANÉ des caches de A et de B (A croit joindre B via la MAC de M, et B croit joindre A de même), puis activation du relais (IP forwarding) sur M pour que le trafic continue de circuler sans coupure. Session Telnet ouverte de A vers B, capturée à la volée avec Wireshark sur M.
+
+**Observé**
+Dans le flux TCP reconstitué (Follow TCP Stream), on lit en clair l'identifiant `seed`, puis `Password:` suivi de `dees`, et enfin l'invite `seed@...:~$` : la connexion a réussi et M a tout vu passer. (Les lettres de l'identifiant apparaissent doublées à cause de l'écho Telnet, mais restent parfaitement lisibles.)
+
+**Compris**
+- Telnet transporte tout en clair : une fois placé au milieu par l'empoisonnement ARP, l'attaquant récupère les identifiants sans aucun effort supplémentaire.
+- C'est la démonstration concrète de la défense « chiffrer » de la Task 1 : avec SSH à la place de Telnet, M verrait passer des octets chiffrés inexploitables, même en restant au milieu.
+- Piliers CIA menacés : CONFIDENTIALITÉ (lecture des identifiants) et INTÉGRITÉ (M pourrait modifier les données relayées).
 
 ### Captures
 
@@ -77,7 +86,8 @@ Empoisonnement simultané de A et B, activation du relais (IP forwarding) sur M,
 **Task 1.A — cache ARP de A APRÈS** : après l'attaque, 10.9.0.6 → 2a:e7:ed:58:2b:17, la MAC de l'attaquant M : empoisonnement confirmé.
 ![Cache ARP après](captures/1a-arp-apres.png)
 
-<!-- Encore à fournir : Task 2 — capture Wireshark où l'on lit identifiant + mot de passe (seed / dees) -->
+**Task 2 — MITM Telnet (Wireshark, Follow TCP Stream)** : identifiant `seed` et mot de passe `dees` lisibles en clair dans la session interceptée, suivis de l'invite de connexion réussie.
+![MITM Telnet : identifiants en clair](captures/1-task2-mitm-telnet.png)
 
 ## Exercice 2 — DNS cache poisoning (T1557)
 
