@@ -91,19 +91,75 @@ Dans le flux TCP reconstitué (Follow TCP Stream), on lit en clair l'identifiant
 
 ## Exercice 2 — DNS cache poisoning (T1557)
 
-### Fait
+Labo SEED — Local DNS Attack Lab.
 
-### Observé
+### Environnement
+Conteneurs Docker sur le réseau local 10.9.0.0/24 :
+- Machine utilisateur (victime) : `user-10.9.0.5`
+- Serveur DNS local (résolveur, la cible) : `local-dns-server-10.9.0.53`
+- Attaquant : `seed-attacker`
+- Faux serveur de noms de l'attaquant : `attacker-ns-10.9.0.153`
+- Bridge du réseau (côté VM) : `br-d2e810e274b2`
 
-### Compris
-- Sur quoi repose la confiance du DNS ?
-- Rôle du faux NS (section additionnelle) : toute une zone détournée
-- Combien de temps la victime reste trompée (TTL), et pour quels noms :
-- Défense :
-- Pilier CIA menacé :
+Cadre : tout en local dans la VM, sur le réseau Docker isolé du labo. Ce labo nécessite un accès Internet dans la VM (le résolveur local interroge les vrais serveurs autoritaires).
+
+### Task 2 (+ 3/5) — Empoisonnement du cache DNS
+
+**Fait**
+Objectif : faire en sorte que, depuis la victime, `www.example.net` soit résolu vers l'adresse de l'attaquant (10.0.2.5) au lieu de la vraie, en falsifiant la réponse DNS.
+Méthode : script Scapy `dns_sniff_spoof.py` lancé sur la VM (il écoute sur le bridge du réseau). Il sniffe les requêtes DNS (filtre `udp and dst port 53`) ; dès qu'une requête pour www.example.net passe, il fabrique une FAUSSE réponse et l'envoie, plus vite que le vrai serveur.
+Corrections apportées au script : la condition de déclenchement contenait un lien Markdown parasite au lieu de `www.example.net` (remis en `www.example.net`, sinon le script ne déclenche jamais) ; interface d'écoute corrigée vers le bon bridge (`br-d2e810e274b2`).
+
+Contenu de la fausse réponse (3 sections) :
+- ANSWER : www.example.net → 10.0.2.5 (fausse IP, TTL 3 jours)
+- AUTHORITY : example.net → ns1/ns2.example.net (faux serveurs de noms ⇒ Tasks 3/5, détourne toute la zone)
+- ADDITIONAL : ns1.example.net → 1.2.3.4 ; ns2.example.net → 5.6.7.8
+
+Le paquet copie l'identifiant (`id`) de la question et met `qr=1`, `aa=1` pour se faire passer pour une vraie réponse autoritaire.
+
+Déroulement :
+1. Vider le cache du résolveur : `rndc flush`
+2. Lancer le script (sur la VM) : `sudo python3 dns_sniff_spoof.py`
+3. Depuis la victime : `docker exec user-10.9.0.5 dig www.example.net`
+
+**Observé**
+Résultat du `dig` depuis la victime :
+```
+;; ANSWER SECTION:
+www.example.net.   259200  IN  A   10.0.2.5
+;; AUTHORITY SECTION:
+example.net.       259200  IN  NS  ns1.example.net.
+example.net.       259200  IN  NS  ns2.example.net.
+;; ADDITIONAL SECTION:
+ns1.example.net.   259200  IN  A   1.2.3.4
+ns2.example.net.   259200  IN  A   5.6.7.8
+;; SERVER: 10.9.0.53#53
+```
+⇒ La victime est bien REDIRIGÉE vers l'IP de l'attaquant (10.0.2.5), et la zone example.net est pointée vers les faux NS. (« fini quand » n°1 : atteint.)
+
+Observation sur le cache du serveur : le dump du cache (`rndc dumpdb -cache`, puis `cat /var/cache/bind/dump.db`) ne contient PAS d'entrée durable pour example.net : on n'y voit que les adresses des serveurs racine.
+Explication : le script répond directement à la requête de la victime (il se fait passer pour le résolveur et gagne la course), donc la victime reçoit la fausse réponse SANS que le résolveur BIND ne la retienne durablement en cache. De plus, BIND 9.16 résiste bien à l'empoisonnement durable (port source aléatoire, etc.).
+⇒ En pratique : redirection réussie à chaque requête (spoofing de réponse), mais empoisonnement DURABLE du cache plus difficile qu'avant.
+(Note : l'horloge du conteneur DNS est décalée — `$DATE` au 29 nov —, une bizarrerie du labo sans lien avec l'attaque.)
+
+**Compris**
+- DNS s'authentifie faiblement : une réponse est acceptée si elle correspond à la question (même id, mêmes ports) et arrive en premier. Un attaquant sur le réseau peut donc fabriquer une fausse réponse plus rapide ⇒ il envoie la victime où il veut.
+- TTL : la fausse réponse annonce un TTL de 259200 s = 3 jours. C'est la durée pendant laquelle un cache resterait trompé une fois empoisonné.
+- Faux NS (Tasks 3/5) : en falsifiant les enregistrements NS, ce n'est pas un seul nom qui est détourné mais TOUTE la zone example.net (tous ses sous-domaines).
+- Pilier CIA menacé : surtout l'INTÉGRITÉ (la victime croit joindre le vrai site mais atterrit chez l'attaquant), et indirectement la CONFIDENTIALITÉ (le faux site peut capturer des données).
+
+**Défenses**
+- DNSSEC : signe cryptographiquement les réponses DNS ; une fausse réponse non signée (ou mal signée) est rejetée.
+- Résolveur durci : port source aléatoire + 0x20 encoding, qui rendent la fausse réponse bien plus difficile à faire accepter.
+- Segmenter / filtrer le réseau pour qu'un attaquant ne soit pas sur le même segment que le résolveur.
 
 ### Captures
-<!-- À fournir : dig qui renvoie la fausse adresse ; fausses entrées dans le cache du serveur -->
+
+**`dig www.example.net` depuis la victime** : la réponse renvoie l'IP de l'attaquant (10.0.2.5) en ANSWER, et les faux NS (ns1/ns2 → 1.2.3.4 / 5.6.7.8) en AUTHORITY/ADDITIONAL.
+![dig renvoie la fausse adresse](captures/2-dig-fake-answer.png)
+
+**Dump du cache du résolveur** (`cat /var/cache/bind/dump.db`) : on n'y voit que les serveurs racine, pas d'entrée durable pour example.net — l'attaque gagne la course sur chaque requête sans empoisonner durablement le cache de BIND.
+![Dump du cache BIND](captures/2-cache-dump.png)
 
 ## Exercice 3 — SYN flood (T1499.001)
 
