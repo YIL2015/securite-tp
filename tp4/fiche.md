@@ -10,6 +10,13 @@
 - **Preuve** : réponse Repeater renvoyant un token JWT + "umail":"admin@juice-sh.op" (au lieu de "Invalid email or password"). (capture requête + réponse)
 - **Défense** : requête paramétrée (prepared statement) — la saisie est envoyée séparément du code SQL, donc `' OR 1=1--` serait traité comme un simple email littéral sans changer le sens de la requête. En appui : compte BDD aux droits minimaux. Échapper à la main ne suffit pas.
 
+### Captures — Mission 1
+**Burp Repeater — requête + réponse** : le champ `email` contient `' OR 1=1--`, un mot de passe quelconque (`test123`), et la réponse renvoie un token JWT avec `"umail":"admin@juice-sh.op"` → connexion en admin sans mot de passe valide.
+![Burp Repeater : injection SQL sur le login, réponse avec token admin](captures/1-burp-sqli-login.png)
+
+**Zoom** sur le payload et la réponse (token JWT + `umail: admin@juice-sh.op`).
+![Zoom sur le payload et le token](captures/1-burp-sqli-token-zoom.png)
+
 ## Mission 2 — Lire plus que ce que la boutique affiche (UNION) · A05
 - Paramètre vulnérable (la recherche) :
 - Erreur contrôlée provoquée :
