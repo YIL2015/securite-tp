@@ -26,6 +26,29 @@
 - **Conclusion sqlmap** : sqlmap n'a PAS détecté la faille — ni par défaut, ni en lui donnant le contexte (--prefix="'))"), ni au niveau/risque max ; ses payloads lourds ont même rendu Juice Shop injoignable. => Mon raisonnement manuel a réussi chirurgicalement là où l'outil a échoué et fait du bruit. L'outil amplifie une hypothèse, il ne la trouve pas à ma place.
 - **Défenses** : (1) requête paramétrée (corrige la faille) ; (2) messages d'erreur avares (une appli qui affiche ses erreurs SQL révèle le nombre de colonnes).
 
+### Captures — Mission 2
+**Erreur contrôlée → requête révélée** : `q=apple'` provoque un `SQLITE_ERROR` qui affiche la requête complète (`SELECT * FROM Products WHERE ((name LIKE ... OR description LIKE ...) AND deletedAt IS NULL) ORDER BY name`).
+![Erreur SQLite révélant la requête](captures/2-erreur-sql-requete-revelee.png)
+
+**Nombre de colonnes = 10** : `ORDER BY 50--` renvoie « 1st ORDER BY term out of range - should be between 1 and 10 ».
+![ORDER BY hors limite : 10 colonnes](captures/2-colonnes-order-by.png)
+
+**Vérification par UNION** : un nombre de colonnes incorrect renvoie « SELECTs to the left and right of UNION do not have the same number of result columns ».
+![UNION : colonnes non concordantes](captures/2-union-colonnes-mismatch.png)
+
+**Payload UNION final** (requête) : `a')) UNION SELECT id,email,password,'4',...,'10' FROM Users--`.
+![Requête UNION injectée](captures/2-union-payload.png)
+
+**Données extraites** : emails + mots de passe (hachés MD5) de la table Users, affichés comme de faux « produits ».
+![Emails et hash MD5 extraits](captures/2-donnees-extraites.png)
+
+**sqlmap n'a pas trouvé la faille** : paramètre `q` jugé non injectable (même au niveau/risque élevé).
+![sqlmap : paramètre non injectable](captures/2-sqlmap-echec.png)
+
+**sqlmap a fait du bruit** : ses payloads lourds ont rendu Juice Shop injoignable (« Connection refused », 19 erreurs 500).
+![sqlmap rend l'appli injoignable](captures/2-sqlmap-injoignable.png)
+
+
 ## Mission 3 — Faire exécuter son code chez un autre (XSS) · A05
 - **DOM XSS** (champ de recherche) : payload `<iframe src="javascript:alert('xss')">`. S'exécute dans MA propre page (déclenchée par ma propre saisie).
 - **XSS stockée** : compte de test créé via Repeater (POST /api/Users, 201 Created) avec email = `<iframe src=javascript:alert('xss')>`. Code enregistré en base.
@@ -33,6 +56,17 @@
 - **Qui envoie / qui exécute / ampleur** : c'est moi qui ai envoyé le code (via l'email du compte) ; c'est l'admin qui l'exécute, dans son navigateur, sans action particulière ; le stockage change l'ampleur car le code touche TOUS ceux qui consultent la donnée, à leur insu.
 - **Différence** : XSS reflétée/DOM = déclenchée par ma propre URL/saisie (je m'attaque moi-même) ; XSS stockée = déclenchée quand un autre consulte une donnée enregistrée (bien plus grave).
 - **Défense** : encoder la sortie selon le contexte (HTML / attribut / JS) pour que le texte reste du texte. En appui : cookies HttpOnly (le JS ne lit plus la session) + CSP.
+
+### Captures — Mission 3
+**DOM XSS** : `/#/search?q=<iframe src=javascript:alert('xss')>` → l'alerte « xss » s'exécute dans ma propre page.
+![DOM XSS : alerte dans ma page](captures/3-domxss-alert.png)
+
+**Payload** saisi dans le champ de recherche (zoom).
+![Payload iframe dans la recherche](captures/3-domxss-payload-zoom.png)
+
+**XSS stockée** : connectée en admin, l'ouverture de `/#/administration` affiche l'email piégé → l'alerte s'exécute dans le navigateur de l'ADMIN.
+![XSS stockée déclenchée sur la page admin](captures/3-storedxss-admin.png)
+
 
 ## Bonus — Du hash au mot de passe · A04
 (facultatif — non réalisé)
